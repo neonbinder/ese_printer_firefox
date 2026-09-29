@@ -6,7 +6,10 @@ let mainEbayTabId = null;
 let pdfTabsToClose = new Set();
 // Track the last active tab so we can switch back when lettertrackpro PDFs open
 let lastActiveTabId = null;
-// Track lettertrackpro PDF tabs
+// LetterTrack Pro PDF tabs we have already started printing
+const LETTERTRACK_PDF_URL = /^https?:\/\/www\.lettertrackpro\.com\/.*\.pdf/;
+// Give Firefox's PDF viewer a moment to render before printing
+const LETTERTRACK_PRINT_DELAY_MS = 1500;
 let lettertrackPdfTabs = new Set();
 // Sportlots -> Neon Binder label jobs, keyed by the Neon Binder tab id
 const NEONBINDER_SHIPPING_URL = 'https://www.neonbinder.io/print/shipping';
@@ -54,11 +57,12 @@ browserAPI.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     }, 3000);
   }
   
-  // Detect LetterTrack Pro PDF tabs by URL (only when that flow is switched on)
-  if (settings.lettertrack && changeInfo.url && changeInfo.url.match(/^https?:\/\/www\.lettertrackpro\.com\/.*\.pdf/)) {
-    console.log('[Background] Detected LetterTrack Pro PDF tab:', tabId, changeInfo.url);
-    pdfTabsToClose.add(tabId);
+  // Print LetterTrack Pro PDF tabs once loaded (only when that flow is switched on)
+  if (settings.lettertrack && changeInfo.status === 'complete' &&
+      LETTERTRACK_PDF_URL.test(tab.url || '') && !lettertrackPdfTabs.has(tabId)) {
+    console.log('[Background] Detected LetterTrack Pro PDF tab:', tabId, tab.url);
     lettertrackPdfTabs.add(tabId);
+    printLettertrackTab(tab);
   }
 
   // Track which tab is the main eBay workflow tab
@@ -81,14 +85,51 @@ browserAPI.tabs.onActivated.addListener((activeInfo) => {
     }).catch(err => {
       console.error('[Background] Error redirecting focus:', err);
     });
-  } else if (!pdfTabsToClose.has(tabId)) {
+  } else if (!pdfTabsToClose.has(tabId) && !lettertrackPdfTabs.has(tabId)) {
     // Track the last non-PDF tab the user was on (for lettertrackpro focus-back)
     lastActiveTabId = tabId;
   }
 });
 
+// Firefox shows PDFs in its built-in viewer, which extensions can't inject
+// content scripts into, so the LetterTrack Pro label is printed from here.
+// tabs.print() only prints the active tab, so bring the PDF forward first,
+// then go back to the tab that opened it and close the PDF.
+async function printLettertrackTab(tab) {
+  const tabId = tab.id;
+  const returnTabId = tab.openerTabId || lastActiveTabId;
+  try {
+    await new Promise((r) => setTimeout(r, LETTERTRACK_PRINT_DELAY_MS));
+    await browserAPI.tabs.update(tabId, { active: true });
+    await browserAPI.tabs.print();
+    console.log('[Background] Printed LetterTrack Pro PDF tab:', tabId);
+  } catch (err) {
+    // Leave the tab open so the label can be printed by hand
+    console.error('[Background] Error printing LetterTrack Pro PDF tab:', err);
+    return;
+  }
+
+  if (returnTabId) {
+    browserAPI.tabs.update(returnTabId, { active: true }).then(() => {
+      console.log('[Background] Switched focus back to previous tab:', returnTabId);
+    }).catch(err => {
+      console.error('[Background] Error switching tabs:', err);
+    });
+  }
+
+  // Close the PDF tab after giving time for the print job to queue
+  setTimeout(() => {
+    browserAPI.tabs.remove(tabId).then(() => {
+      console.log('[Background] Closed LetterTrack Pro PDF tab:', tabId);
+    }).catch(err => {
+      console.error('[Background] Error closing tab:', err);
+    });
+  }, 3000);
+}
+
 // Clean up job bookkeeping if a Neon Binder / Pirate Ship tab is closed by hand
 browserAPI.tabs.onRemoved.addListener((tabId) => {
+  lettertrackPdfTabs.delete(tabId);
   if (neonbinderJobs.has(tabId)) {
     console.log('[Background] Neon Binder tab closed, dropping job for tab:', tabId);
     neonbinderJobs.delete(tabId);
@@ -191,7 +232,7 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  // --- eBay / LetterTrack Pro flow (unchanged) --------------------------------
+  // --- eBay flow --------------------------------
 
   if (message.type === 'PRINT_PAGE_LOADED') {
     // Track this tab when print page loads (handles reprint flow where user navigates directly)
@@ -203,31 +244,6 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // Store the tab that initiated printing
     mainEbayTabId = sender.tab.id;
     console.log('[Background] Print initiated from tab:', mainEbayTabId);
-  }
-
-  if (message.type === 'LETTERTRACK_PRINTED') {
-    const printedTabId = sender.tab.id;
-    console.log('[Background] LetterTrack Pro PDF printed from tab:', printedTabId);
-
-    // Switch focus back to the previous tab
-    if (lastActiveTabId) {
-      browserAPI.tabs.update(lastActiveTabId, { active: true }).then(() => {
-        console.log('[Background] Switched focus back to previous tab:', lastActiveTabId);
-      }).catch(err => {
-        console.error('[Background] Error switching tabs:', err);
-      });
-    }
-
-    // Close the PDF tab after giving time for the print job to queue
-    setTimeout(() => {
-      browserAPI.tabs.remove(printedTabId).then(() => {
-        console.log('[Background] Closed LetterTrack Pro PDF tab:', printedTabId);
-        pdfTabsToClose.delete(printedTabId);
-        lettertrackPdfTabs.delete(printedTabId);
-      }).catch(err => {
-        console.error('[Background] Error closing tab:', err);
-      });
-    }, 3000);
   }
 
   if (message.type === 'NAVIGATE_TO_ORDERS') {

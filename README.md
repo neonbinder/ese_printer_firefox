@@ -197,11 +197,10 @@ This is a Manifest v2 browser extension with two main components:
 | File | Purpose |
 |------|---------|
 | `manifest.json` | Extension configuration, permissions, and script registration |
-| `settings.js` | Feature toggles stored in `browser.storage.local`; loaded ahead of the background, eBay, LetterTrack Pro, BuySportsCards, and Sportlots scripts |
+| `settings.js` | Feature toggles stored in `browser.storage.local`; loaded ahead of the background, eBay, BuySportsCards, and Sportlots scripts |
 | `options.html` / `options.js` | Preferences page with one checkbox per toggle |
 | `background.js` | Service worker that manages tab lifecycle, PDF handling, and navigation |
 | `content.js` | Content script injected into eBay pages that detects page state and automates interactions |
-| `lettertrack_content.js` | Content script that auto-prints LetterTrack Pro PDF tabs |
 | `bsc_content.js` | Injects the Finicky packing slip button on BuySportsCards order-detail pages and drives the site's own packing slip dialog |
 | `sportlots_content.js` | Injects the Neon Binder weight, Pirate Ship, and Finicky packing slip buttons on the Sportlots paid-orders page and fetches the Ship To address |
 | `neonbinder_content.js` | Drives the Neon Binder shipping page: paste address, pick weight, buy postage, report when printed |
@@ -233,6 +232,8 @@ This is a Manifest v2 browser extension with two main components:
 
 6. **PDF Tab Management**: The background script detects blob URLs from eBay (the print preview), switches focus back to the main tab, and closes the PDF tab after a delay
 
+7. **LetterTrack Pro Labels**: When a `www.lettertrackpro.com/....pdf` tab finishes loading (from BuySportsCards' **Print** button), the background script prints it with `tabs.print()`, returns to the tab that opened it, and closes the PDF. This can't be a content script because Firefox doesn't inject extension scripts into its built-in PDF viewer.
+
 ### File Structure
 
 ```
@@ -243,7 +244,6 @@ ese_printer/
 ├── options.js
 ├── background.js      # Background service worker
 ├── content.js         # Content script for eBay pages
-├── lettertrack_content.js  # Content script for LetterTrack Pro PDFs
 ├── sportlots_content.js    # Content script for Sportlots paid orders
 ├── neonbinder_content.js   # Content script for Neon Binder shipping page
 ├── pirateship_content.js   # Content script for the Pirate Ship shipping form
