@@ -1,6 +1,6 @@
 {
   "name": "ese-printer-firefox",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "private": true,
   "description": "Firefox extension: eBay Standard Envelope, LetterTrack Pro, and Sportlots to Neon Binder / Pirate Ship label automation",
   "scripts": {
