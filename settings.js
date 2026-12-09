@@ -1,5 +1,6 @@
 // Feature toggles, shared by the background, content scripts, and options page.
-// Stored in browser.storage.local; every flag defaults to on.
+// Stored in browser.storage.local; every flag defaults to on except
+// sportlotsNeonBinderAutoBuy.
 //
 // Loaded before the script that uses it (see manifest.json), so it must not
 // declare anything the other scripts also declare at top level.
@@ -9,6 +10,7 @@ const ESE_SETTINGS_DEFAULTS = {
     lettertrack: true,          // LetterTrack Pro PDF auto-print (BuySportsCards)
     bscFinicky: true,           // Finicky packing slip button on BuySportsCards order detail
     sportlotsNeonBinder: true,  // 1/2/3 oz Neon Binder buttons on Sportlots
+    sportlotsNeonBinderAutoBuy: false, // click Buy postage automatically (off: wait for the user)
     sportlotsPirateShip: true,  // Pirate Ship button on Sportlots
     sportlotsFinicky: true      // Finicky packing slip button on Sportlots
 };

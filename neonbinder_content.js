@@ -143,6 +143,22 @@ function waitForPrintCompletion() {
     });
 }
 
+// Resolves when the user clicks the Buy postage button. Listens in the capture
+// phase so it fires before React handles the click. No timeout: the user may
+// take as long as they like.
+function waitForUserBuyClick() {
+    return new Promise((resolve) => {
+        const onClick = (event) => {
+            const btn = event.target instanceof Element ? event.target.closest('button') : null;
+            if (!btn || btn.disabled || !/^Buy postage/i.test(btn.textContent.trim())) return;
+            document.removeEventListener('click', onClick, true);
+            console.log('[NeonBinder Content] You clicked:', btn.textContent.trim());
+            resolve();
+        };
+        document.addEventListener('click', onClick, true);
+    });
+}
+
 async function runJob(job) {
     console.log('[NeonBinder Content] Running label job:', job);
 
@@ -185,8 +201,16 @@ async function runJob(job) {
     buyButton.scrollIntoView({ block: 'center' });
     console.log('[NeonBinder Content] Clicking:', buyButton.textContent.trim());
 
-    const completion = waitForPrintCompletion();
-    buyButton.click();
+    let completion;
+    if (!job.autoBuy) {
+        // Leave the click to the user (e.g. for screen recordings). Start
+        // watching for the print as soon as they click Buy postage.
+        console.log('[NeonBinder Content] Auto-buy is off; waiting for you to click Buy postage');
+        completion = await waitForUserBuyClick().then(() => waitForPrintCompletion());
+    } else {
+        completion = waitForPrintCompletion();
+        buyButton.click();
+    }
 
     const reason = await completion;
     console.log('[NeonBinder Content] Label printed (' + reason + '), closing tab shortly');

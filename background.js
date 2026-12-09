@@ -149,8 +149,10 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'SPORTLOTS_PRINT_LABEL') {
     // Open Neon Binder in a new tab and remember the job for that tab
     const sourceTabId = sender.tab.id;
-    browserAPI.tabs.create({ url: NEONBINDER_SHIPPING_URL, active: true }).then((tab) => {
-      neonbinderJobs.set(tab.id, { ...message.job, sourceTabId });
+    loadSettings().then((settings) =>
+      browserAPI.tabs.create({ url: NEONBINDER_SHIPPING_URL, active: true }).then((tab) => ({ tab, settings }))
+    ).then(({ tab, settings }) => {
+      neonbinderJobs.set(tab.id, { ...message.job, sourceTabId, autoBuy: settings.sportlotsNeonBinderAutoBuy });
       console.log('[Background] Opened Neon Binder tab', tab.id, 'for order', message.job.orderId);
       sendResponse({ success: true, tabId: tab.id });
     }).catch((err) => {
