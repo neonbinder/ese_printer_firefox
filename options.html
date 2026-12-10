@@ -3,17 +3,35 @@
 <head>
   <meta charset="utf-8">
   <title>ESE Printer Options</title>
+  <meta name="color-scheme" content="light dark">
   <style>
+    /* Follow the browser's light/dark theme. */
+    :root {
+      color-scheme: light dark;
+      --text: #222;
+      --heading: #555;
+      --hint: #777;
+      --saved: #005f80;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --text: #fbfbfe;
+        --heading: #b8b8c0;
+        --hint: #9a9aa3;
+        --saved: #80ebff;
+      }
+    }
     body {
       font: 13px system-ui, -apple-system, sans-serif;
-      color: #222;
+      color: var(--text);
+      background: Canvas;
       margin: 12px;
       min-width: 320px;
     }
     h2 {
       font-size: 13px;
       margin: 14px 0 6px;
-      color: #555;
+      color: var(--heading);
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
@@ -26,12 +44,12 @@
       vertical-align: middle;
     }
     .hint {
-      color: #777;
+      color: var(--hint);
       margin: 2px 0 0 24px;
       font-size: 12px;
     }
     #saved {
-      color: #005f80;
+      color: var(--saved);
       margin-top: 12px;
       min-height: 1em;
     }
